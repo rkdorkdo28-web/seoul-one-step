@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>서울 한 걸음</title>
+<meta name="claude:search" content="서울이 처음인 사람을 위한 몸 맞춤 길안내 시연 화면. 걷는 거리, 계단, 피로도로 길 점수를 매기고 바닥 화살표와 음성으로 안내합니다. 왼쪽은 스마트폰 모양 시민 앱, 오른쪽은 AI 도시 분석 상황판입니다. 모든 길 정보는 예시입니다.">
+<style>
+/* 배치: PC는 시민 앱 38% + 분석판 62%, 좁은 화면은 탭 전환 */
+:root{
+  color-scheme:light;
+  --bg:#eef1f4;--card:#fff;--ink:#101b2d;--sub:#5b677a;--line:#e1e6ec;
+  --brand:#0f5c4a;--soft:#e6f2ee;--navy:#0e1a2e;--arrow:#ffd23f;
+  --good:#13804f;--warn:#a86400;--bad:#c02b22;
+  --shadow:0 1px 2px #101b2d0a,0 8px 24px #101b2d0f;
+  --font:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font);word-break:keep-all}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 8px;min-height:44px;font-weight:600}
+button:hover{border-color:var(--brand)}
+button:focus-visible,input:focus-visible{outline:3px solid #2f8f77;outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true],button[aria-selected=true]{background:var(--soft);border-color:var(--brand);color:var(--brand)}
+h1,h2,h3,p{margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 24px;background:var(--navy);color:#fff}
+.top h1{font-size:20px;letter-spacing:-.02em}
+.top p{font-size:13px;color:#b9c4d6}
+.badge{font-size:12px;border:1px solid #ffffff40;border-radius:99px;padding:4px 12px;white-space:nowrap}
+.tabs{display:none}
+.layout{display:grid;grid-template-columns:38fr 62fr;gap:20px;padding:20px 24px;max-width:1600px;margin:0 auto;align-items:start}
+.layout>*{min-width:0}
+
+/* 시민 앱 */
+.citizen{position:sticky;top:16px}
+.phone{width:min(390px,100%);height:min(820px,calc(100vh - 110px));min-height:600px;margin:0 auto;background:#0b0f17;border-radius:52px;padding:11px;box-shadow:0 30px 60px #101b2d40,inset 0 0 0 2px #3a4253}
+.screen{height:100%;border-radius:42px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;padding:10px 26px 6px;font-size:13px;font-weight:700;background:var(--card)}
+.island{width:100px;height:28px;border-radius:20px;background:#0b0f17}
+.appbar{display:flex;justify-content:space-between;align-items:center;padding:6px 16px 10px;background:var(--card);border-bottom:1px solid var(--line)}
+.appbar b{font-size:17px}
+.appbar button{min-height:34px;padding:4px 10px;font-size:13px}
+.scroll{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+.scroll>*{flex:none}
+.dock{padding:10px 12px 18px;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:52px 1fr;gap:8px}
+.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-size:17px}
+.primary:hover{background:#0b4a3b}
+
+.card{background:var(--card);border-radius:18px;padding:16px;box-shadow:var(--shadow)}
+.card h2{font-size:15px;margin-bottom:10px;letter-spacing:-.01em}
+.hint{font-size:13px;color:var(--sub)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg+.seg{margin-top:6px}
+.seg button{font-size:13px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.scorebox{display:flex;align-items:center;gap:14px}
+.ring{--v:0;--c:var(--good);width:96px;height:96px;flex:none;border-radius:50%;background:conic-gradient(var(--c) calc(var(--v)*1%),var(--line) 0);display:grid;place-items:center}
+.ring div{width:76px;height:76px;border-radius:50%;background:var(--card);display:grid;place-content:center;text-align:center;font-size:28px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.ring small{font-size:11px;color:var(--sub);font-weight:600}
+.grade{font-weight:800;font-size:18px}
+#scene{width:100%;display:block;aspect-ratio:4/3;border-radius:14px;background:#d7dee3}
+.chev{animation:go 1.2s infinite}
+@keyframes go{0%,100%{opacity:.4}50%{opacity:1}}
+#action{font-size:19px;font-weight:800;line-height:1.35;margin-bottom:10px;text-wrap:balance}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;text-align:center}
+.nums div{background:var(--bg);border-radius:12px;padding:8px 2px;font-size:11px;color:var(--sub)}
+.nums b{display:block;font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums}
+.progress{display:flex;gap:4px;margin-top:10px}
+.progress i{flex:1;height:6px;border-radius:6px;background:var(--line)}
+.progress i.on{background:var(--brand)}
+#caption{margin-top:10px;background:var(--navy);color:#fff;border-radius:12px;padding:10px 12px;font-size:14px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.danger{color:var(--bad);border-color:#f0c4c0;background:#fff5f4}
+.file{font-size:12px;color:var(--sub);margin-top:10px;display:block}
+.file input{width:100%}
+.locker{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.locker button{font-size:12px;flex:none}
+
+/* 분석판 */
+.board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.wide{grid-column:1/-1}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+#reason{font-size:21px;font-weight:800;line-height:1.4;letter-spacing:-.02em;text-wrap:balance}
+.reasoncard{border-left:6px solid var(--brand)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.chips span{background:var(--bg);border-radius:99px;padding:4px 12px;font-size:13px;font-variant-numeric:tabular-nums}
+#map{width:100%;display:block;border-radius:12px;background:#f4f6f8}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:8px}
+.factor{margin-bottom:12px;font-size:13px}
+.factor div{display:flex;justify-content:space-between;margin-bottom:4px}
+.bar{height:10px;border-radius:10px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--brand);border-radius:10px;transition:width .3s}
+label.slider{display:block;margin-bottom:8px;font-size:13px;font-weight:600}
+label.slider output{float:right;font-weight:800;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--brand)}
+.routes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.routes button{text-align:left;padding:12px;font-weight:400;font-size:12px;color:var(--sub)}
+.routes b{display:block;font-size:14px;color:var(--ink)}
+.routes strong{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
+.tag{display:inline-block;background:var(--brand);color:#fff;border-radius:6px;padding:0 6px;font-size:11px;font-weight:700}
+.rule{display:flex;gap:12px;align-items:center;background:#fff5f4;border:1px solid #f0c4c0;box-shadow:none}
+.rule b{color:var(--bad);white-space:nowrap}
+footer{text-align:center;font-size:12px;color:var(--sub);padding:0 16px 24px}
+#emergency{position:fixed;inset:0;z-index:20;background:#a8201af5;color:#fff;display:none;place-content:center;text-align:center;padding:24px}
+#emergency.on{display:grid}
+#emergency h2{font-size:30px;margin-bottom:10px}
+#emergency .num{font-size:64px;font-weight:900;margin:8px 0}
+#emergency button{color:var(--bad);border:0;width:240px;justify-self:center;margin-top:16px}
+
+@media(max-width:1250px){.routes{grid-template-columns:repeat(2,minmax(0,1fr))}.board{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){
+  .top{padding:10px 16px}.top p,.badge{display:none}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:sticky;top:0;z-index:10;background:var(--navy);padding:0 16px 10px}
+  .layout{grid-template-columns:minmax(0,1fr);padding:12px}
+  body[data-tab=app] .board,body[data-tab=board] .citizen{display:none}
+  .citizen{position:static}
+  .phone{width:100%;max-width:480px;height:auto;min-height:0;padding:0;background:none;box-shadow:none;border-radius:0}
+  .screen{overflow:visible;border-radius:0}
+  .status{display:none}
+  .appbar{border-radius:18px;border:0;margin-bottom:12px;padding:10px 16px}
+  .scroll{overflow:visible;padding:0 0 12px}
+  .dock{position:sticky;bottom:0;border-radius:18px 18px 0 0;padding-bottom:12px;box-shadow:var(--shadow)}
+}
+@media(max-width:480px){.routes{grid-template-columns:minmax(0,1fr)}#reason{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.chev{animation:none}.bar i{transition:none}}
+</style>
+</head>
+<body data-tab="app">
+<header class="top">
+  <div><h1>서울 한 걸음</h1><p>서울이 처음이어도, 지금 내 몸에 편한 길을 한 걸음씩</p></div>
+  <span class="badge">서울역 → 경복궁 · 시연용 예시 데이터</span>
+</header>
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="app" aria-selected="true">시민 앱</button>
+  <button role="tab" data-tab="board" aria-selected="false">AI 분석판</button>
+</nav>
+
+<main class="layout">
+<section class="citizen" aria-label="시민 앱">
+<div class="phone"><div class="screen">
+  <div class="status"><span id="clock">9:41</span><span class="island"></span><span>5G</span></div>
+  <div class="appbar"><b>경복궁 가는 길</b><button id="voice" aria-pressed="true">음성 켜짐</button></div>
+  <div class="scroll" id="scroll">
+    <div class="card scorebox">
+      <div class="ring" id="ring"><div><span id="total"></span><small>/ 100점</small></div></div>
+      <div><p class="grade" id="grade"></p><p class="hint" id="advice"></p></div>
+    </div>
+    <div class="card">
+      <h2>지금 내 상태</h2>
+      <div class="seg">
+        <button data-preset="normal"><span class="dot" style="background:var(--good)"></span>평상시</button>
+        <button data-preset="care"><span class="dot" style="background:#e6a100"></span>주의 필요</button>
+        <button data-preset="urgent"><span class="dot" style="background:var(--bad)"></span>긴급 상황</button>
+      </div>
+      <div class="seg">
+        <button data-bag="none">짐 없음</button>
+        <button data-bag="carry">들고 가기</button>
+        <button data-bag="store">맡기기</button>
+      </div>
+      <div id="lockers" hidden></div>
+    </div>
+    <div class="card" id="guide">
+      <p class="hint" id="routeName"></p>
+      <p id="action"></p>
+      <svg id="scene" viewBox="0 0 400 300" role="img"></svg>
+      <div class="nums">
+        <div>남은 걷기<b id="leftWalk"></b></div>
+        <div>남은 계단<b id="leftStairs"></b></div>
+        <div>단계<b id="stepNo"></b></div>
+      </div>
+      <div class="progress" id="progress"></div>
+      <p id="caption" aria-live="polite">[안내 시작]을 누르면 다음 행동을 읽어드려요.</p>
+      <label class="file">현장 사진에 화살표 겹치기 (사진은 이 기기에서만 사용)<input id="photo" type="file" accept="image/*"></label>
+    </div>
+    <div class="card">
+      <h2>어떻게 할까요?</h2>
+      <div class="choices">
+        <button id="other">추천 길로 바꾸기</button>
+        <button id="leave">짐 맡기기</button>
+        <button id="rest">쉬어가기</button>
+        <button id="danger" class="danger">몸이 이상해요</button>
+      </div>
+      <button id="start" style="width:100%;margin-top:8px">안내 시작 · 다시 듣기</button>
+    </div>
+  </div>
+  <div class="dock">
+    <button id="prev" aria-label="이전 단계">←</button>
+    <button id="next" class="primary"></button>
+  </div>
+</div></div>
+</section>
+
+<section class="board" aria-label="AI 도시 분석 상황판">
+  <div class="card reasoncard wide">
+    <div class="head"><h2>AI 판단 이유</h2><span class="hint" id="mode"></span></div>
+    <p id="reason"></p>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="card">
+    <h2>길 지도</h2>
+    <svg id="map" viewBox="0 0 360 300" role="img" aria-label="서울역에서 경복궁까지의 단순 지도"></svg>
+    <div class="legend" id="legend"></div>
+  </div>
+  <div class="card">
+    <h2>전공 점수표</h2>
+    <div id="factors"></div>
+    <p class="hint">물리치료: 걷기·계단 / 간호: 지침·헷갈림</p>
+  </div>
+  <div class="card wide">
+    <div class="head"><h2>현장 상황 조절 막대</h2><span class="hint">밀면 점수가 바로 바뀝니다</span></div>
+    <label class="slider">걷는 거리<output id="oWalk"></output><input id="walk" type="range" min="0" max="1500" step="10"></label>
+    <label class="slider">계단<output id="oStairs"></output><input id="stairs" type="range" min="0" max="100"></label>
+    <label class="slider">피로·긴장<output id="oTired"></output><input id="tired" type="range" min="0" max="10"></label>
+    <label class="slider">갈아타기<output id="oTrans"></output><input id="trans" type="range" min="0" max="4"></label>
+  </div>
+  <div class="card wide">
+    <div class="head"><h2>교통수단별 길 비교</h2><span class="hint">누르면 길이 바뀝니다. 택시는 긴급일 때만 추천합니다</span></div>
+    <div class="routes" id="routes"></div>
+  </div>
+  <div class="card rule wide"><b>안전 우선 규칙</b><p>어지럽거나 가슴이 아프다고 누르면, 점수와 관계없이 119와 역무원 도움을 먼저 안내합니다.</p></div>
+</section>
+</main>
+<footer>거리·계단·소요 시간·보관함 위치·점수 기준은 시연용 가설입니다. 정해진 규칙으로 계산하며, 실제 위치 추적이나 의료 판단은 하지 않습니다.</footer>
+
+<div id="emergency" role="alertdialog" aria-labelledby="eTitle">
+  <div>
+    <h2 id="eTitle">멈추고 안전한 곳에 앉으세요</h2>
+    <p>주변 사람이나 역무원에게 바로 알려주세요.</p>
+    <p class="num">119</p>
+    <p>전화 앱에서 119를 눌러 도움을 요청하세요.</p>
+    <button id="close">안내 닫기</button>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const MODES={rail:['KTX·공항철도','#34415c'],walk:['도보','#8a94a6'],bus:['버스','#1f9d62'],subway:['지하철','#2563c9'],lift:['엘리베이터','#2563c9'],bike:['따릉이','#0f9aa8'],taxi:['택시','#e09b00'],bag:['짐 보관','#7c4dbd']};
+// [교통수단, 안내, 방향, 걷기(m), 계단(칸), 배경]
+const ROUTES=[
+ {id:'bus',name:'도보 + 버스',min:25,t:1,bend:-70,steps:[['rail','"버스" 표지를 따라 직진하세요','straight',120,10,'서울역 안'],['walk','정류장을 향해 오른쪽으로 가세요','right',100,0,'거리'],['bus','경복궁 방면 버스(예시)를 타세요','straight',0,0,'정류장'],['walk','내려서 왼쪽으로 가면 경복궁입니다','left',80,0,'거리']]},
+ {id:'lift',name:'지하철 엘리베이터 길',min:28,t:1,bend:70,steps:[['rail','엘리베이터 표지를 따라 직진하세요','straight',250,0,'서울역 안'],['lift','엘리베이터로 승강장에 내려가세요','up',50,0,'엘리베이터'],['subway','갈아타는 역에서 오른쪽 엘리베이터를 타세요','right',350,0,'승강장'],['walk','지상에서 왼쪽으로 가면 경복궁입니다','left',250,0,'거리']]},
+ {id:'sub',name:'지하철 기본 길',min:24,t:2,bend:35,steps:[['rail','지하철 표지를 따라 직진하세요','straight',200,12,'서울역 안'],['subway','계단 앞에서 왼쪽 승강장으로 가세요','left',150,10,'승강장'],['subway','갈아타는 통로에서 오른쪽으로 가세요','right',250,12,'환승 통로'],['walk','출구로 올라와 직진하면 경복궁입니다','straight',150,6,'거리']]},
+ {id:'busy',name:'여러 번 갈아타는 길',min:35,t:3,bend:115,steps:[['walk','광장을 지나 직진하세요','straight',300,20,'거리'],['bus','정류장에서 오른쪽 버스(예시)를 타세요','right',100,0,'정류장'],['subway','갈아타는 통로에서 왼쪽으로 가세요','left',300,30,'승강장'],['walk','출구에서 오른쪽으로 가면 경복궁입니다','right',200,10,'거리']]},
+ {id:'bike',name:'따릉이 연결',min:30,t:1,bend:-115,steps:[['walk','대여소를 향해 오른쪽으로 가세요','right',180,8,'거리'],['bike','자전거 길을 따라 직진하세요','straight',0,0,'거리'],['walk','반납 후 왼쪽으로 가면 경복궁입니다','left',220,0,'거리']]},
+ {id:'taxi',name:'택시 (요금 높음)',min:15,t:0,bend:-30,steps:[['walk','"택시" 표지를 따라 오른쪽으로 가세요','right',90,5,'서울역 안'],['taxi','기사님께 "경복궁"이라고 말하세요','straight',0,0,'승강장'],['walk','내려서 직진하면 경복궁입니다','straight',30,0,'거리']]}
+];
+const LOCKERS=[['서울역 물품보관함 A','지하철 입구 근처',80,0],['서울역 짐 맡김 창구 B','대합실 안쪽',150,0],['경복궁역 보관함 C','도착 후 맡기기',60,12]];
+const PRESETS={normal:['bus',2],care:['sub',6],urgent:['busy',9]};
+
+let S={route:'sub',step:0,bag:'none',locker:0,walk:750,stairs:40,tired:6,trans:2,voice:true};
+let photo=null,best=null,rows=[];
+
+const route=()=>ROUTES.find(r=>r.id===S.route);
+function stepsOf(r){
+  if(S.bag!=='store')return r.steps;
+  const [name,where,m,s]=LOCKERS[S.locker];
+  const x=['bag',`${name}(${where})에 짐을 맡기세요`,'left',m,s,'보관함'];
+  return S.locker===2?[...r.steps,x]:[x,...r.steps];
+}
+const sum=(list,i)=>list.reduce((a,x)=>a+x[i],0);
+function score(walk,stairs,tired,trans){
+  const eff=S.bag==='carry'?stairs*1.5:stairs; // 짐을 들면 계단 부담 1.5배
+  const parts=[['걷기 부담',30,walk/15],['계단 부담',25,eff],['지침·긴장',25,tired*10],['헷갈림',20,trans*25]].map(([n,w,p])=>[n,w,Math.max(0,100-p)]);
+  return {parts,total:Math.round(parts.reduce((a,p)=>a+p[1]*p[2]/100,0)+1e-9)};
+}
+const gradeOf=t=>t>=70?['평상시','var(--good)','이 길로 가세요.']:t>=40?['주의 필요','var(--warn)','덜 힘든 길도 살펴보세요.']:['긴급','var(--bad)','쉬었다 가세요. 도움을 요청해도 좋아요.'];
+
+function load(id){
+  S.route=id;S.step=0;
+  const list=stepsOf(route());
+  S.walk=sum(list,3);S.stairs=sum(list,4);S.trans=route().t;
+  $('caption').textContent='[안내 시작]을 누르면 다음 행동을 읽어드려요.';
+  render();
+}
+
+function render(){
+  const r=route(),list=stepsOf(r);
+  S.step=Math.min(S.step,list.length-1);
+  const cur=list[S.step],{parts,total}=score(S.walk,S.stairs,S.tired,S.trans),[g,c,adv]=gradeOf(total);
+  for(const id of ['walk','stairs','tired','trans'])$(id).value=S[id];
+  $('oWalk').textContent=S.walk+'m';$('oStairs').textContent=S.stairs+'칸';$('oTired').textContent=S.tired+' / 10';$('oTrans').textContent=S.trans+'회';
+  $('total').textContent=total;$('ring').style.setProperty('--v',total);$('ring').style.setProperty('--c',c);
+  $('grade').textContent=g;$('grade').style.color=c;$('advice').textContent=adv;
+
+  rows=ROUTES.map(x=>{const l=stepsOf(x),w=sum(l,3),s=sum(l,4);return {r:x,w,s,v:score(w,s,S.tired,x.t).total}});
+  // 택시는 긴급일 때만 추천, 짐을 들면 따릉이 제외
+  best=rows.filter(x=>(total<40||x.r.id!=='taxi')&&!(S.bag==='carry'&&x.r.id==='bike')).sort((a,b)=>b.v-a.v)[0];
+  const mine=rows.find(x=>x.r===r);
+  const adjusted=S.walk!==mine.w||S.stairs!==mine.s||S.trans!==r.t;
+  $('mode').textContent=adjusted?'조절 막대로 가정 중':'선택한 길의 예시값';
+  const weak=[...parts].sort((a,b)=>(100-b[2])*b[1]-(100-a[2])*a[1])[0];
+  let why;
+  if(adjusted)why=`지금 점수를 가장 많이 낮추는 것은 '${weak[0]}'입니다.`;
+  else if(best.r===r||best.v<=total)why=`지금 상태에는 '${r.name}'이 잘 맞습니다.`;
+  else{
+    const dw=mine.w-best.w,ds=mine.s-best.s;
+    why=`추천 길은 '${best.r.name}'입니다. 걷기는 ${Math.abs(dw)}m ${dw>=0?'줄고':'늘고'}, 계단은 ${Math.abs(ds)}칸 ${ds>=0?'줄어':'늘어'} ${best.v-total}점 더 편합니다.`;
+  }
+  $('reason').textContent=why;
+  $('chips').innerHTML=[`현재 ${total}점`,`약 ${r.min}분 (예시)`,`걷기 ${S.walk}m`,`계단 ${S.stairs}칸`,{none:'짐 없음',carry:'짐 들고 이동: 계단 1.5배',store:'짐 맡기고 이동'}[S.bag]].map(t=>`<span>${t}</span>`).join('');
+  $('factors').innerHTML=parts.map(([n,w,v])=>`<div class="factor"><div><span>${n} <span class="hint">${w}%</span></span><b>${Math.round(v)}점</b></div><div class="bar"><i style="width:${v}%"></i></div></div>`).join('');
+  $('routes').innerHTML=rows.map(x=>`<button data-route="${x.r.id}" aria-pressed="${x.r===r}"><b>${x.r.name} ${x===best?'<span class="tag">AI 추천</span>':''}</b><strong>${x.v}점</strong>걷기 ${x.w}m · 계단 ${x.s}칸 · 약 ${x.r.min}분</button>`).join('');
+
+  $('routeName').textContent=`${r.name} · ${MODES[cur[0]][0]}`;
+  $('action').textContent=cur[1];
+  const left=list.slice(S.step);
+  $('leftWalk').textContent=sum(left,3)+'m';$('leftStairs').textContent=sum(left,4)+'칸';$('stepNo').textContent=`${S.step+1}/${list.length}`;
+  $('progress').innerHTML=list.map((_,i)=>`<i class="${i<=S.step?'on':''}"></i>`).join('');
+  $('next').textContent=S.step===list.length-1?'도착했어요':'여기까지 왔어요';
+  $('prev').disabled=S.step===0;
+  document.querySelectorAll('[data-bag]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.bag===S.bag));
+  const p=Object.keys(PRESETS).find(k=>PRESETS[k][0]===S.route&&PRESETS[k][1]===S.tired&&!adjusted&&S.bag==='none');
+  document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.preset===p));
+  $('lockers').hidden=S.bag!=='store';
+  $('lockers').innerHTML=LOCKERS.map(([n,w,m,s],i)=>`<div class="locker"><span><b>${n}</b><br><span class="hint">${w} · ${m}m · 계단 ${s}칸 (예시)</span></span><button data-locker="${i}" aria-pressed="${S.locker===i}">선택</button></div>`).join('');
+  $('voice').setAttribute('aria-pressed',S.voice);$('voice').textContent=S.voice?'음성 켜짐':'음성 꺼짐';
+  drawScene(cur);drawMap(r,list);
+}
+
+function drawScene([,text,dir,m,,place]){
+  const bg=photo?`<image href="${photo}" width="400" height="300" preserveAspectRatio="xMidYMid slice"/>`:
+   `<rect width="400" height="130" fill="${place==='거리'||place==='정류장'?'#cbe6f7':'#e4e9ec'}"/><rect y="130" width="400" height="170" fill="#aeb8bf"/><polygon points="150,130 250,130 400,300 0,300" fill="#7f8a94"/><path d="M150 130L0 300M250 130L400 300" stroke="#fff" stroke-width="3" opacity=".6"/>`;
+  const paths={straight:[[200,262,0,1],[200,212,0,.75],[200,175,0,.55]],right:[[190,262,0,1],[212,212,45,.75],[260,182,90,.6]],left:[[210,262,0,1],[188,212,-45,.75],[140,182,-90,.6]]};
+  const arrows=(paths[dir]||paths.straight).map(([x,y,a,k],i)=>`<g transform="translate(${x} ${y}) scale(${k} ${k*.6}) rotate(${a})"><path class="chev" style="animation-delay:${i*.2}s" d="M0-34L48 14V40L0-7L-48 40V14Z" fill="#ffd23f" stroke="#101b2d" stroke-width="4" stroke-linejoin="round"/></g>`).join('');
+  const word={straight:'직진',right:'오른쪽',left:'왼쪽',up:'엘리베이터'}[dir]+(m?` ${m}m`:'');
+  $('scene').setAttribute('aria-label',`${text}. ${word}`);
+  $('scene').innerHTML=`${bg}${arrows}<rect x="12" y="12" width="176" height="42" rx="12" fill="#ffd23f"/><text x="100" y="40" text-anchor="middle" font-size="19" font-weight="800" fill="#101b2d">${word}</text><rect x="264" y="18" width="124" height="28" rx="14" fill="#101b2dcc"/><text x="326" y="37" text-anchor="middle" font-size="13" fill="#fff">${photo?'현장 사진':place+' 예시'}</text>`;
+}
+
+function drawMap(r,list){
+  const n=list.length,A=[180,262],B=[180,40];
+  // 곡선 위의 점
+  const at=t=>[0,1].map(i=>(1-t)**2*A[i]+2*(1-t)*t*[180+r.bend*1.7,151][i]+t*t*B[i]);
+  const lines=list.map((s,i)=>{const pts=[0,1,2,3,4,5,6].map(k=>at((i+k/6)/n).join(',')).join(' ');return `<polyline points="${pts}" fill="none" stroke="${MODES[s[0]][1]}" stroke-width="7" stroke-linecap="round" ${s[0]==='walk'?'stroke-dasharray="3 10"':''}/>`}).join('');
+  const [x,y]=at(S.step/n);
+  $('map').innerHTML=`<path d="M0 205Q120 180 200 215T360 190M0 95Q100 120 200 85T360 105M90 0Q70 150 105 300M275 0Q300 150 260 300" fill="none" stroke="#dde3e9" stroke-width="10"/>${lines}
+  <circle cx="${A[0]}" cy="${A[1]}" r="8" fill="#101b2d"/><text x="180" y="288" text-anchor="middle" font-size="14" font-weight="700" fill="#101b2d">서울역</text>
+  <circle cx="${B[0]}" cy="${B[1]}" r="8" fill="#c02b22"/><text x="180" y="24" text-anchor="middle" font-size="14" font-weight="700" fill="#101b2d">경복궁</text>
+  <circle cx="${x}" cy="${y}" r="13" fill="#2563c933"/><circle cx="${x}" cy="${y}" r="7" fill="#2563c9" stroke="#fff" stroke-width="3"/>`;
+  $('legend').innerHTML=[...new Set(list.map(s=>s[0]))].map(k=>`<span><span class="dot" style="background:${MODES[k][1]}"></span>${MODES[k][0]}</span>`).join('')+'<span>파란 점: 현재 단계</span>';
+}
+
+function say(msg){
+  $('caption').textContent=msg;
+  if(!('speechSynthesis' in window)){$('caption').textContent=msg+' (이 브라우저는 음성을 지원하지 않아요)';return}
+  speechSynthesis.cancel();
+  if(!S.voice)return;
+  const u=new SpeechSynthesisUtterance(msg);u.lang='ko-KR';u.rate=.95;speechSynthesis.speak(u);
+}
+const sentence=()=>{const s=stepsOf(route())[S.step];return `${s[1]}. ${s[3]?`걷는 거리 ${s[3]}미터, `:''}${s[4]?`계단 ${s[4]}칸입니다.`:'계단은 없습니다.'}`};
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const d=b.dataset;
+  if(d.tab){document.body.dataset.tab=d.tab;document.querySelectorAll('[data-tab][role=tab]').forEach(t=>t.setAttribute('aria-selected',t===b));scrollTo(0,0)}
+  else if(d.preset){S.bag='none';S.tired=PRESETS[d.preset][1];load(PRESETS[d.preset][0])}
+  else if(d.route)load(d.route);
+  else if(d.bag){S.bag=d.bag;load(S.route)}
+  else if(d.locker){S.locker=+d.locker;load(S.route)}
+  else if(b.id==='next'){
+    if(S.step<stepsOf(route()).length-1){S.step++;render();say('잘하셨습니다. '+sentence())}
+    else say('도착했습니다. 정말 잘하셨습니다.');
+  }
+  else if(b.id==='prev'){S.step--;render();say(sentence())}
+  else if(b.id==='start')say(sentence());
+  else if(b.id==='voice'){S.voice=!S.voice;if(!S.voice&&window.speechSynthesis)speechSynthesis.cancel();render()}
+  else if(b.id==='other'){
+    if(best.r.id===S.route)say('지금 길이 가장 잘 맞습니다.');
+    else{load(best.r.id);say('추천 길로 바꿨습니다. '+sentence())}
+  }
+  else if(b.id==='leave'){S.bag='store';load(S.route);$('lockers').scrollIntoView({block:'center'});say('짐 맡길 곳을 길에 넣었습니다.')}
+  else if(b.id==='rest'){S.tired=Math.max(0,S.tired-2);render();say('잠시 앉아서 쉬세요. 피로도를 두 칸 낮췄습니다.')}
+  else if(b.id==='danger'){$('emergency').classList.add('on');say('멈추고 안전한 곳에 앉으세요. 주변에 알리고 119에 도움을 요청하세요.');$('close').focus()}
+  else if(b.id==='close'){$('emergency').classList.remove('on');window.speechSynthesis&&speechSynthesis.cancel()}
+});
+for(const id of ['walk','stairs','tired','trans'])$(id).addEventListener('input',e=>{S[id]=+e.target.value;render()});
+$('photo').addEventListener('change',e=>{
+  const f=e.target.files[0];
+  if(!f){photo=null;render();return}
+  const fr=new FileReader();fr.onload=()=>{photo=fr.result;render()};fr.readAsDataURL(f);
+});
+
+const hot=window.claude&&window.claude.hot;
+function boot(saved){if(saved&&saved.route)S=Object.assign(S,saved);render()}
+if(hot&&hot.snapshot)hot.snapshot(()=>S);
+if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data);
+const now=new Date();$('clock').textContent=now.getHours()+':'+String(now.getMinutes()).padStart(2,'0');
+</script>
+</body>
+</html>
